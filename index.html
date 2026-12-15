@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkillForge - Personal Skill Growth Tracker</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f1117">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SkillForge">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://pyscript.net/releases/2024.11.1/core.css">
+<script type="module" src="https://pyscript.net/releases/2024.11.1/core.js"></script>
+
+<style>
+:root{
+  --bg:#0f1117; --panel:#171a23; --panel2:#1e222d; --line:#2a2f3d;
+  --text:#eef0f6; --muted:#8b92a6;
+  --a1:#ff6b35; --a2:#f7b733; --ok:#2ecc8f; --danger:#ff5470;
+  --shadow:0 10px 30px rgba(0,0,0,.35); --r:16px;
+}
+[data-theme="light"]{
+  --bg:#f4f5f9; --panel:#ffffff; --panel2:#f0f1f6; --line:#e1e4ee;
+  --text:#1b1e2b; --muted:#6c7389; --shadow:0 10px 30px rgba(30,40,80,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+
+/* ---------- splash ---------- */
+#splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;background:var(--bg);transition:opacity .5s}
+#splash.hide{opacity:0;pointer-events:none}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--a1);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ---------- layout ---------- */
+.app{display:grid;grid-template-columns:250px 1fr;height:100vh}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:22px 16px;display:flex;flex-direction:column;gap:6px}
+.brand{display:flex;align-items:center;gap:12px;padding:6px 10px 22px}
+.logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:linear-gradient(135deg,var(--a1),var(--a2));box-shadow:0 6px 18px rgba(255,107,53,.4)}
+.brand b{font-size:18px;letter-spacing:-.3px;display:block}
+.brand small{color:var(--muted);font-size:11px}
+.nav{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;color:var(--muted);font-weight:600;font-size:14px;text-align:left;width:100%;transition:.2s}
+.nav:hover{background:var(--panel2);color:var(--text)}
+.nav.active{background:linear-gradient(135deg,rgba(255,107,53,.18),rgba(247,183,51,.12));color:var(--a1)}
+.nav .ic{font-size:18px;width:22px;text-align:center}
+.nav .badge{margin-left:auto;background:var(--panel2);border-radius:20px;padding:2px 9px;font-size:11px;color:var(--muted)}
+.spacer{flex:1}
+.user{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:var(--panel2)}
+.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff}
+.user small{color:var(--muted);display:block;font-size:11px}
+
+.main{display:flex;flex-direction:column;min-width:0;height:100vh}
+.top{display:flex;align-items:center;gap:16px;padding:18px 28px;border-bottom:1px solid var(--line);background:var(--bg)}
+.top h1{font-size:22px;letter-spacing:-.4px}
+.top p{color:var(--muted);font-size:13px;margin-top:2px}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 14px;width:280px;max-width:40vw}
+.search input{background:none;border:0;outline:0;padding:11px 0;width:100%;font-size:14px}
+.btn{padding:11px 18px;border-radius:12px;font-weight:700;font-size:14px;transition:.2s;white-space:nowrap}
+.btn.primary{background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff;box-shadow:0 8px 20px rgba(255,107,53,.35)}
+.btn.primary:hover{transform:translateY(-2px)}
+.btn.ghost{background:var(--panel);border:1px solid var(--line)}
+.btn.ghost:hover{border-color:var(--a1);color:var(--a1)}
+.btn.danger{background:rgba(255,84,112,.12);color:var(--danger)}
+.btn.sm{padding:8px 12px;font-size:12px;border-radius:10px}
+.view{flex:1;overflow-y:auto;padding:26px 28px 60px;animation:fade .35s}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ---------- components ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--shadow)}
+.card h2{font-size:16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+.muted{color:var(--muted);font-size:13px}
+.hello{font-size:26px;font-weight:800;letter-spacing:-.5px;margin-bottom:4px}
+.hello span{background:linear-gradient(135deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:22px 0}
+.stat{display:flex;gap:14px;align-items:center}
+.stat .si{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:22px;background:var(--panel2)}
+.stat b{font-size:24px;display:block;letter-spacing:-.5px}
+.grid2{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
+.chart{display:flex;align-items:flex-end;gap:12px;height:170px;padding-top:10px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}
+.col .b{width:100%;max-width:44px;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,var(--a2),var(--a1));min-height:4px;transition:height .6s}
+.col .b.zero{background:var(--panel2)}
+.col small{color:var(--muted);font-size:11px}
+.col em{font-style:normal;font-size:11px;font-weight:700}
+.goal{margin-top:16px}
+.bar{height:8px;border-radius:8px;background:var(--panel2);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--a1),var(--a2));transition:width .6s}
+.bar.ok i{background:linear-gradient(90deg,#1fb27a,var(--ok))}
+.row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.dot{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--panel2);font-size:16px;flex:none}
+.row .grow{flex:1;min-width:0}
+.row b{font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:12px;font-weight:700;color:var(--a1)}
+
+/* skills */
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
+.chip{padding:8px 15px;border-radius:30px;background:var(--panel);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted);transition:.2s}
+.chip:hover{color:var(--text)}
+.chip.on{background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff;border-color:transparent}
+.sel{margin-left:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;outline:0;font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.skill{display:flex;flex-direction:column;gap:14px;transition:.25s}
+.skill:hover{transform:translateY(-4px);border-color:var(--a1)}
+.sk-head{display:flex;gap:16px;align-items:center}
+.ring{--p:0;width:70px;height:70px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--a1) calc(var(--p)*1%),var(--panel2) 0)}
+.ring span{width:54px;height:54px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-size:14px;font-weight:800}
+.ring.done{background:conic-gradient(var(--ok) 100%,var(--panel2) 0)}
+.skill h3{font-size:17px;letter-spacing:-.2px;margin-bottom:6px}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:var(--panel2);color:var(--muted)}
+.tag.cat{background:rgba(255,107,53,.14);color:var(--a1)}
+.tag.p-High{background:rgba(255,84,112,.14);color:var(--danger)}
+.note{font-size:13px;color:var(--muted);line-height:1.5;min-height:20px}
+.meta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.meta b{color:var(--text)}
+.actions{display:flex;gap:8px}
+.actions .btn{flex:1}
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty big{font-size:54px;display:block;margin-bottom:10px}
+
+/* analytics */
+.hb{display:flex;align-items:center;gap:12px;margin:12px 0}
+.hb span{width:110px;font-size:13px;font-weight:600}
+.hb .bar{flex:1;height:12px}
+.hb em{font-style:normal;width:56px;text-align:right;font-size:12px;color:var(--muted)}
+.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.mini div{background:var(--panel2);border-radius:12px;padding:14px;text-align:center}
+.mini b{font-size:22px;display:block}
+.mini small{color:var(--muted);font-size:11px}
+
+/* settings */
+.form{display:grid;gap:16px;max-width:560px}
+label{font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+.inp{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;outline:0;font-size:14px;transition:.2s}
+.inp:focus{border-color:var(--a1);box-shadow:0 0 0 3px rgba(255,107,53,.18)}
+textarea.inp{resize:vertical;min-height:72px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap}
+
+/* modal + toast */
+.overlay{position:fixed;inset:0;background:rgba(5,7,12,.65);backdrop-filter:blur(4px);display:none;place-items:center;z-index:50;padding:16px}
+.overlay.open{display:grid}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:26px;width:100%;max-width:480px;box-shadow:var(--shadow);animation:pop .25s;max-height:92vh;overflow:auto}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.modal h2{font-size:20px;margin-bottom:18px}
+.modal .btnrow{margin-top:20px;justify-content:flex-end}
+#toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,90px);background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--ok);padding:13px 22px;border-radius:12px;box-shadow:var(--shadow);font-weight:600;font-size:14px;z-index:200;transition:.35s}
+#toast.show{transform:translate(-50%,0)}
+
+/* responsive */
+@media(max-width:900px){
+  .stats{grid-template-columns:repeat(2,1fr)} .grid2{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+  body{overflow:auto}
+  .app{grid-template-columns:1fr;height:auto;min-height:100vh;padding-bottom:70px}
+  .side{position:fixed;bottom:0;left:0;right:0;z-index:40;flex-direction:row;padding:8px;border:0;border-top:1px solid var(--line);justify-content:space-around}
+  .brand,.user,.spacer,.nav .badge{display:none}
+  .nav{flex-direction:column;gap:2px;padding:6px 10px;font-size:11px;width:auto;text-align:center}
+  .main{height:auto} .view{overflow:visible;padding:18px 16px 40px}
+  .top{padding:14px 16px;flex-wrap:wrap} .search{order:3;width:100%;max-width:none;margin:0}
+  .top .btn{margin-left:auto} .two{grid-template-columns:1fr}
+}
+@media print{
+  body{overflow:visible;background:#fff;color:#000}
+  .side,.top,.btn,.toolbar,.actions,#toast,.overlay{display:none!important}
+  .app{display:block;height:auto} .main,.view{height:auto;overflow:visible}
+  .card{box-shadow:none;border:1px solid #ccc;break-inside:avoid;background:#fff}
+}
+
+/* ---------- colourful home ---------- */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(650px 420px at 88% -5%,rgba(194,24,91,.22),transparent 60%),
+             radial-gradient(520px 420px at -5% 105%,rgba(106,17,203,.22),transparent 60%),
+             radial-gradient(420px 320px at 60% 110%,rgba(255,107,53,.12),transparent 60%)}
+.top{background:transparent;backdrop-filter:blur(6px)}
+.user{cursor:pointer;transition:.2s}
+.user:hover{background:linear-gradient(135deg,rgba(255,107,53,.18),rgba(194,24,91,.14))}
+.hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:24px;
+  padding:34px 38px;border-radius:24px;color:#fff;margin-bottom:6px;
+  background:linear-gradient(120deg,#5b2be0 0%,#c2185b 55%,#ff6b35 100%);background-size:200% 200%;
+  animation:shift 10s ease-in-out infinite;box-shadow:0 18px 44px rgba(194,24,91,.35)}
+@keyframes shift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.28;background:#fff;animation:float 8s ease-in-out infinite}
+.blob.b1{width:220px;height:220px;right:-60px;top:-80px}
+.blob.b2{width:120px;height:120px;left:42%;bottom:-50px;animation-delay:-3s}
+.blob.b3{width:70px;height:70px;left:-20px;top:30px;animation-delay:-5s}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+.hero-text{position:relative;z-index:1;min-width:0}
+.hero-tag{display:inline-block;background:rgba(255,255,255,.18);padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;margin-bottom:14px;backdrop-filter:blur(4px)}
+.hero h1{font-size:34px;font-weight:800;letter-spacing:-.8px;line-height:1.15;margin-bottom:8px}
+.hero h1 span{color:#ffe08a}
+.hero p{opacity:.92;font-size:15px;max-width:480px;margin-bottom:20px;line-height:1.5}
+.btn.white{background:#fff;color:#c2185b;box-shadow:0 8px 20px rgba(0,0,0,.2)}
+.btn.white:hover{transform:translateY(-2px)}
+.btn.glass{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(4px)}
+.btn.glass:hover{background:rgba(255,255,255,.3)}
+.hero-ring{position:relative;z-index:1;text-align:center;flex:none}
+.hero-ring small{display:block;margin-top:10px;font-weight:700;opacity:.9}
+.hero .ring.big{width:124px;height:124px;background:conic-gradient(#fff calc(var(--p)*1%),rgba(255,255,255,.25) 0)}
+.hero .ring.big span{width:98px;height:98px;background:rgba(40,10,60,.6);color:#fff;font-size:24px}
+.stat.c1 .si{background:linear-gradient(135deg,#ff6b35,#f7b733)}
+.stat.c2 .si{background:linear-gradient(135deg,#00b4db,#5b2be0)}
+.stat.c3 .si{background:linear-gradient(135deg,#11998e,#38ef7d)}
+.stat.c4 .si{background:linear-gradient(135deg,#ff416c,#ff4b2b)}
+.stat{border-top:3px solid transparent;transition:.25s}
+.stat:hover{transform:translateY(-4px)}
+.stat.c1{border-top-color:#ff6b35}.stat.c2{border-top-color:#00b4db}.stat.c3{border-top-color:#2ecc8f}.stat.c4{border-top-color:#ff416c}
+@media(max-width:760px){.hero{flex-direction:column;align-items:flex-start;padding:26px 22px}.hero h1{font-size:26px}.hero-ring{align-self:center}}
+@media print{.hero{display:none!important}}
+</style>
+</head>
+
+<body>
+<div id="splash">
+  <div class="logo" style="width:64px;height:64px;font-size:32px">🔥</div>
+  <div class="spin"></div>
+  <div class="muted">Starting Python engine… (first load takes a few seconds)</div>
+</div>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="logo">🔥</div><div><b>SkillForge</b><small>Skill Growth Tracker</small></div></div>
+    <button class="nav" data-a="nav" data-v="dashboard"><span class="ic">📊</span>Dashboard</button>
+    <button class="nav" data-a="nav" data-v="skills"><span class="ic">🎯</span>My Skills<span class="badge" id="count">0</span></button>
+    <button class="nav" data-a="nav" data-v="analytics"><span class="ic">📈</span>Analytics</button>
+    <button class="nav" data-a="nav" data-v="settings"><span class="ic">⚙️</span>Settings</button>
+    <div class="spacer"></div>
+    <div class="user" data-a="edit-name" title="Edit name"><div class="avatar" id="avatar">R</div><div style="flex:1;min-width:0"><b id="uname">Ravi</b><small>Tap to edit name ✏️</small></div></div>
+  </aside>
+
+  <section class="main">
+    <header class="top">
+      <div><h1 id="title">Dashboard</h1><p id="subtitle"></p></div>
+      <label class="search" style="margin:0 0 0 auto;text-transform:none;letter-spacing:0">
+        <span>🔍</span><input id="search" placeholder="Search skills…" autocomplete="off">
+      </label>
+      <button class="btn primary" data-a="add">＋ New Skill</button>
+    </header>
+    <div class="view" id="view"></div>
+  </section>
+</div>
+
+<!-- skill modal -->
+<div class="overlay" id="m-skill"><div class="modal">
+  <h2 id="m-skill-title">New Skill</h2>
+  <div class="form" style="max-width:none">
+    <div><label>Skill name</label><input class="inp" id="f-name" placeholder="e.g. Python Programming"></div>
+    <div class="two">
+      <div><label>Category</label><select class="inp" id="f-cat"></select></div>
+      <div><label>Level</label>
+        <select class="inp" id="f-level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option><option>Expert</option></select></div>
+    </div>
+    <div class="two">
+      <div><label>Target hours</label><input class="inp" id="f-target" type="number" min="1" value="50"></div>
+      <div><label>Priority</label>
+        <select class="inp" id="f-prio"><option>High</option><option selected>Medium</option><option>Low</option></select></div>
+    </div>
+    <div><label>Notes / goal</label><textarea class="inp" id="f-note" placeholder="What do you want to achieve?"></textarea></div>
+  </div>
+  <div class="btnrow"><button class="btn ghost" data-a="close">Cancel</button><button class="btn primary" data-a="save-skill">Save Skill</button></div>
+</div></div>
+
+<!-- log modal -->
+<div class="overlay" id="m-log"><div class="modal">
+  <h2 id="m-log-title">Log practice</h2>
+  <div class="form" style="max-width:none">
+    <div class="two">
+      <div><label>Hours spent</label><input class="inp" id="l-hours" type="number" step="0.25" min="0.25" value="1"></div>
+      <div><label>Date</label><input class="inp" id="l-date" type="date"></div>
+    </div>
+    <div><label>What did you do?</label><input class="inp" id="l-note" placeholder="e.g. Finished the file-handling chapter"></div>
+  </div>
+  <div class="btnrow"><button class="btn ghost" data-a="close">Cancel</button><button class="btn primary" data-a="save-log">Add Log</button></div>
+</div></div>
+
+<!-- name modal -->
+<div class="overlay" id="m-name"><div class="modal">
+  <h2>Edit your name</h2>
+  <div class="form" style="max-width:none"><div><label>Your name</label><input class="inp" id="n-name" maxlength="30" placeholder="Enter your name" autocomplete="off"></div></div>
+  <div class="btnrow"><button class="btn ghost" data-a="close">Cancel</button><button class="btn primary" data-a="save-name">Save name</button></div>
+</div></div>
+
+<div id="toast"></div>
+
+<!-- ===================== PYTHON APPLICATION ===================== -->
+<script type="py">
+import json, html, uuid
+from datetime import date, timedelta, datetime
+from pyscript import document, window
+from pyodide.ffi import create_proxy, to_js
+
+STORE = "skillforge_v1"
+CATS = ["Programming", "Design", "Languages", "Music", "Fitness", "Business", "Other"]
+ICONS = {"Programming": "💻", "Design": "🎨", "Languages": "🗣️", "Music": "🎵",
+         "Fitness": "💪", "Business": "💼", "Other": "✨"}
+LEVELS = ["Beginner", "Intermediate", "Advanced", "Expert"]
+
+state = {
+    "skills": [], "view": "dashboard", "search": "", "cat": "All", "sort": "recent",
+    "settings": {"name": "Ravi", "theme": "dark", "goal": 5},
+    "editing": None, "logging": None,
+}
+
+# ---------------- helpers ----------------
+def el(i): return document.getElementById(i)
+def esc(s): return html.escape(str(s), quote=True)
+def today(): return date.today()
+def hrs(s): return round(sum(l["h"] for l in s["logs"]), 2)
+def pct(s): return min(100, round(hrs(s) / max(s["target"], 1) * 100))
+def fmt(x): return f"{x:g}"
+
+def save():
+    window.localStorage.setItem(STORE, json.dumps({"skills": state["skills"], "settings": state["settings"]}))
+
+def seed():
+    t = today()
+    def mk(name, cat, lvl, target, prio, note, logs):
+        return {"id": uuid.uuid4().hex[:8], "name": name, "cat": cat, "level": lvl, "target": target,
+                "prio": prio, "note": note, "created": t.isoformat(),
+                "logs": [{"d": (t - timedelta(days=d)).isoformat(), "h": h, "n": n} for d, h, n in logs]}
+    state["skills"] = [
+        mk("Python Programming", "Programming", "Intermediate", 60, "High", "Build 3 real projects with Python.",
+           [(0, 1.5, "Built SkillForge UI"), (1, 2, "Dictionaries & JSON"), (2, 1, "File handling"), (4, 2.5, "Loops practice"), (6, 1, "Functions")]),
+        mk("UI/UX Design", "Design", "Beginner", 40, "Medium", "Learn Figma and design systems.",
+           [(1, 1, "Figma basics"), (3, 1.5, "Colour theory"), (5, 2, "Wireframes")]),
+        mk("Spanish", "Languages", "Beginner", 80, "Low", "Reach A2 level.", [(0, 0.5, "Duolingo"), (2, 0.75, "Vocabulary")]),
+        mk("Guitar", "Music", "Beginner", 50, "Low", "Play 5 full songs.", [(3, 1, "Chords"), (6, 1.25, "Strumming")]),
+    ]
+
+def load():
+    raw = window.localStorage.getItem(STORE)
+    if raw:
+        try:
+            d = json.loads(raw)
+            state["skills"] = d.get("skills", [])
+            state["settings"].update(d.get("settings", {}))
+            if state["settings"].get("name") in ("Learner", "Alex Morgan", ""):
+                state["settings"]["name"] = "Ravi"; save()
+            return
+        except Exception:
+            pass
+    seed(); save()
+
+def toast(msg):
+    t = el("toast"); t.textContent = msg; t.classList.add("show")
+    window.setTimeout(create_proxy(lambda: t.classList.remove("show")), 2200)
+
+def streak():
+    days = {l["d"] for s in state["skills"] for l in s["logs"]}
+    d = today()
+    if d.isoformat() not in days: d -= timedelta(days=1)
+    n = 0
+    while d.isoformat() in days:
+        n += 1; d -= timedelta(days=1)
+    return n
+
+def week_hours():
+    out = []
+    for i in range(6, -1, -1):
+        d = today() - timedelta(days=i)
+        h = sum(l["h"] for s in state["skills"] for l in s["logs"] if l["d"] == d.isoformat())
+        out.append((d.strftime("%a"), round(h, 2)))
+    return out
+
+def all_logs():
+    rows = [(l["d"], l["h"], l["n"], s) for s in state["skills"] for l in s["logs"]]
+    return sorted(rows, key=lambda r: r[0], reverse=True)
+
+# ---------------- views ----------------
+def view_dashboard():
+    sk = state["skills"]
+    total_h = round(sum(hrs(s) for s in sk), 1)
+    avg = round(sum(pct(s) for s in sk) / len(sk)) if sk else 0
+    wk = week_hours(); wk_total = round(sum(h for _, h in wk), 1)
+    goal = state["settings"]["goal"]; gp = min(100, round(wk_total / max(goal, 1) * 100))
+    mx = max([h for _, h in wk] + [1])
+    h = datetime.now().hour
+    greet = "Good morning" if h < 12 else "Good afternoon" if h < 18 else "Good evening"
+
+    cols = "".join(
+        f'<div class="col"><em>{fmt(v) if v else ""}</em><div class="b {"zero" if not v else ""}" style="height:{max(3, v / mx * 100)}%"></div><small>{d}</small></div>'
+        for d, v in wk)
+    top = sorted(sk, key=pct, reverse=True)[:4]
+    top_html = "".join(
+        f'<div class="row"><div class="dot">{ICONS.get(s["cat"], "✨")}</div><div class="grow"><b>{esc(s["name"])}</b>'
+        f'<div class="bar" style="margin-top:6px"><i style="width:{pct(s)}%"></i></div></div><span class="pill">{pct(s)}%</span></div>'
+        for s in top) or '<p class="muted">No skills yet.</p>'
+    recent = "".join(
+        f'<div class="row"><div class="dot">📝</div><div class="grow"><b>{esc(s["name"])}</b><span class="muted">{esc(n or "Practice session")} · {d}</span></div><span class="pill">+{fmt(hh)}h</span></div>'
+        for d, hh, n, s in all_logs()[:5]) or '<p class="muted">Log your first session!</p>'
+
+    return f'''
+    <div class="hero">
+      <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+      <div class="hero-text">
+        <span class="hero-tag">📅 {today().strftime("%A, %d %B %Y")}</span>
+        <h1>{greet}, <span>{esc(state["settings"]["name"])}</span> 👋</h1>
+        <p>Every hour of practice forges a stronger you. Keep your streak alive today!</p>
+        <div class="btnrow"><button class="btn white" data-a="add">＋ New Skill</button>
+          <button class="btn glass" data-a="edit-name">✏️ Edit name</button></div>
+      </div>
+      <div class="hero-ring"><div class="ring big" style="--p:{gp}"><span>{gp}%</span></div><small>Weekly goal</small></div>
+    </div>
+    <div class="stats">
+      <div class="card stat c1"><div class="si">🎯</div><div><b>{len(sk)}</b><span class="muted">Skills tracked</span></div></div>
+      <div class="card stat c2"><div class="si">⏱️</div><div><b>{fmt(total_h)}</b><span class="muted">Hours logged</span></div></div>
+      <div class="card stat c3"><div class="si">🚀</div><div><b>{avg}%</b><span class="muted">Avg. progress</span></div></div>
+      <div class="card stat c4"><div class="si">🔥</div><div><b>{streak()}</b><span class="muted">Day streak</span></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>This week <span class="pill">{fmt(wk_total)}h</span></h2>
+        <div class="chart">{cols}</div>
+        <div class="goal"><div class="meta"><span>Weekly goal</span><b>{fmt(wk_total)} / {goal} hrs</b></div>
+        <div class="bar {"ok" if gp >= 100 else ""}" style="margin-top:8px"><i style="width:{gp}%"></i></div></div>
+      </div>
+      <div class="card"><h2>Top skills</h2>{top_html}</div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>Recent activity</h2>{recent}</div>'''
+
+def filtered():
+    q = state["search"].strip().lower()
+    sk = [s for s in state["skills"]
+          if (state["cat"] == "All" or s["cat"] == state["cat"])
+          and (not q or q in s["name"].lower() or q in s["cat"].lower() or q in s["note"].lower())]
+    key = state["sort"]
+    if key == "progress": sk.sort(key=pct, reverse=True)
+    elif key == "hours": sk.sort(key=hrs, reverse=True)
+    elif key == "name": sk.sort(key=lambda s: s["name"].lower())
+    elif key == "priority": sk.sort(key=lambda s: ["High", "Medium", "Low"].index(s["prio"]))
+    else: sk.sort(key=lambda s: s["created"], reverse=True)
+    return sk
+
+def skill_card(s):
+    p = pct(s)
+    done = "done" if p >= 100 else ""
+    return f'''<div class="card skill">
+      <div class="sk-head"><div class="ring {done}" style="--p:{p}"><span>{"✓" if done else str(p) + "%"}</span></div>
+        <div><h3>{esc(s["name"])}</h3><div class="tags"><span class="tag cat">{ICONS.get(s["cat"], "")} {esc(s["cat"])}</span>
+        <span class="tag">{esc(s["level"])}</span><span class="tag p-{esc(s["prio"])}">{esc(s["prio"])}</span></div></div></div>
+      <div class="note">{esc(s["note"]) or "&nbsp;"}</div>
+      <div><div class="meta"><span><b>{fmt(hrs(s))}</b> / {s["target"]} hrs</span><span>{len(s["logs"])} sessions</span></div>
+        <div class="bar {"ok" if done else ""}" style="margin-top:8px"><i style="width:{p}%"></i></div></div>
+      <div class="actions"><button class="btn primary sm" data-a="log" data-id="{s["id"]}">＋ Log</button>
+        <button class="btn ghost sm" data-a="edit" data-id="{s["id"]}">✏️ Edit</button>
+        <button class="btn danger sm" data-a="del" data-id="{s["id"]}">🗑</button></div></div>'''
+
+def grid_html():
+    sk = filtered()
+    if not sk:
+        return '<div class="empty"><big>🔎</big>No skills found. Try another filter or add a new skill.</div>'
+    return "".join(skill_card(s) for s in sk)
+
+def view_skills():
+    chips = "".join(f'<button class="chip {"on" if state["cat"] == c else ""}" data-a="cat" data-v="{c}">{c}</button>' for c in ["All"] + CATS)
+    opts = "".join(f'<option value="{v}" {"selected" if state["sort"] == v else ""}>{t}</option>'
+                   for v, t in [("recent", "Newest"), ("progress", "Progress"), ("hours", "Hours"), ("priority", "Priority"), ("name", "Name A-Z")])
+    return f'<div class="toolbar">{chips}<select class="sel" id="sort">{opts}</select></div><div class="cards" id="grid">{grid_html()}</div>'
+
+def view_analytics():
+    sk = state["skills"]
+    by_cat = {}
+    for s in sk: by_cat[s["cat"]] = by_cat.get(s["cat"], 0) + hrs(s)
+    mx = max(list(by_cat.values()) + [1])
+    cat_html = "".join(
+        f'<div class="hb"><span>{ICONS.get(c, "")} {esc(c)}</span><div class="bar"><i style="width:{v / mx * 100}%"></i></div><em>{fmt(round(v, 1))}h</em></div>'
+        for c, v in sorted(by_cat.items(), key=lambda x: -x[1])) or '<p class="muted">No data yet.</p>'
+    lv = {l: sum(1 for s in sk if s["level"] == l) for l in LEVELS}
+    lv_html = "".join(f'<div><b>{n}</b><small>{l}</small></div>' for l, n in lv.items())
+    done = sum(1 for s in sk if pct(s) >= 100)
+    total = round(sum(hrs(s) for s in sk), 1)
+    sessions = sum(len(s["logs"]) for s in sk)
+    avg_s = round(total / sessions, 2) if sessions else 0
+    best = max(sk, key=hrs)["name"] if sk else "-"
+    return f'''
+    <div class="toolbar"><button class="btn ghost" data-a="print">📄 Export report (PDF)</button>
+      <button class="btn ghost" data-a="csv">⬇️ Export CSV</button></div>
+    <div class="grid2">
+      <div class="card"><h2>Hours by category</h2>{cat_html}</div>
+      <div class="card"><h2>Skills by level</h2><div class="mini">{lv_html}</div>
+        <h2 style="margin-top:22px">Summary</h2>
+        <div class="row"><div class="dot">✅</div><div class="grow"><b>Completed skills</b></div><span class="pill">{done}/{len(sk)}</span></div>
+        <div class="row"><div class="dot">⏱️</div><div class="grow"><b>Total hours</b></div><span class="pill">{fmt(total)}h</span></div>
+        <div class="row"><div class="dot">📝</div><div class="grow"><b>Avg. session</b></div><span class="pill">{fmt(avg_s)}h</span></div>
+        <div class="row"><div class="dot">🏆</div><div class="grow"><b>Most practised</b></div><span class="pill">{esc(best)}</span></div>
+        <div class="row"><div class="dot">🔥</div><div class="grow"><b>Current streak</b></div><span class="pill">{streak()} days</span></div>
+      </div>
+    </div>'''
+
+def view_settings():
+    s = state["settings"]
+    return f'''
+    <div class="card" style="max-width:640px"><h2>Profile & preferences</h2>
+      <div class="form">
+        <div><label>Your name</label><input class="inp" id="set-name" value="{esc(s["name"])}"></div>
+        <div class="two">
+          <div><label>Theme</label><select class="inp" id="set-theme">
+            <option value="dark" {"selected" if s["theme"] == "dark" else ""}>🌙 Dark</option>
+            <option value="light" {"selected" if s["theme"] == "light" else ""}>☀️ Light</option></select></div>
+          <div><label>Weekly goal (hrs)</label><input class="inp" id="set-goal" type="number" min="1" value="{s["goal"]}"></div>
+        </div>
+      </div></div>
+    <div class="card" style="max-width:640px;margin-top:16px"><h2>Data</h2>
+      <p class="muted" style="margin-bottom:14px">Everything is stored privately in your browser (localStorage).</p>
+      <div class="btnrow">
+        <button class="btn ghost" data-a="csv">⬇️ Export CSV</button>
+        <button class="btn ghost" data-a="json">⬇️ Export JSON</button>
+        <button class="btn ghost" data-a="import">⬆️ Import JSON</button>
+        <button class="btn ghost" data-a="demo">🎲 Load demo data</button>
+        <button class="btn danger" data-a="reset">🗑 Erase all</button>
+      </div></div>'''
+
+TITLES = {"dashboard": ("Dashboard", "Your growth at a glance"),
+          "skills": ("My Skills", "Add, update and track every skill"),
+          "analytics": ("Analytics", "Summaries and reports"),
+          "settings": ("Settings", "Customise SkillForge")}
+
+def render():
+    v = state["view"]
+    html_ = {"dashboard": view_dashboard, "skills": view_skills, "analytics": view_analytics, "settings": view_settings}[v]()
+    el("view").innerHTML = html_
+    el("title").textContent, el("subtitle").textContent = TITLES[v]
+    for n in document.querySelectorAll(".nav"):
+        n.classList.toggle("active", n.getAttribute("data-v") == v)
+    el("count").textContent = str(len(state["skills"]))
+    nm = state["settings"]["name"] or "Ravi"
+    el("uname").textContent = nm; el("avatar").textContent = nm[:1].upper()
+    document.documentElement.setAttribute("data-theme", state["settings"]["theme"])
+
+def go(v):
+    state["view"] = v; render()
+
+# ---------------- modals ----------------
+def open_m(i): el(i).classList.add("open")
+def close_all():
+    for m in document.querySelectorAll(".overlay"): m.classList.remove("open")
+
+def open_skill(sid=None):
+    state["editing"] = sid
+    s = next((x for x in state["skills"] if x["id"] == sid), None)
+    el("m-skill-title").textContent = "Edit Skill" if s else "New Skill"
+    el("f-cat").innerHTML = "".join(f"<option>{c}</option>" for c in CATS)
+    el("f-name").value = s["name"] if s else ""
+    el("f-cat").value = s["cat"] if s else "Programming"
+    el("f-level").value = s["level"] if s else "Beginner"
+    el("f-target").value = s["target"] if s else 50
+    el("f-prio").value = s["prio"] if s else "Medium"
+    el("f-note").value = s["note"] if s else ""
+    open_m("m-skill"); el("f-name").focus()
+
+def save_skill():
+    name = el("f-name").value.strip()
+    if not name:
+        toast("⚠️ Please enter a skill name"); return
+    try: target = max(1, float(el("f-target").value))
+    except ValueError: target = 50
+    data = {"name": name, "cat": el("f-cat").value, "level": el("f-level").value,
+            "target": target, "prio": el("f-prio").value, "note": el("f-note").value.strip()}
+    if state["editing"]:
+        s = next(x for x in state["skills"] if x["id"] == state["editing"]); s.update(data); toast("✅ Skill updated")
+    else:
+        data.update({"id": uuid.uuid4().hex[:8], "created": today().isoformat(), "logs": []})
+        state["skills"].append(data); toast("🎉 Skill added")
+    save(); close_all()
+    if state["view"] not in ("skills", "dashboard"): state["view"] = "skills"
+    render()
+
+def open_name():
+    el("n-name").value = state["settings"]["name"]
+    open_m("m-name"); el("n-name").focus(); el("n-name").select()
+
+def save_name():
+    n = el("n-name").value.strip()
+    if not n:
+        toast("⚠️ Name can't be empty"); return
+    state["settings"]["name"] = n[:30]
+    save(); close_all(); render(); toast("✅ Name changed to " + n[:30])
+
+def open_log(sid):
+    state["logging"] = sid
+    s = next(x for x in state["skills"] if x["id"] == sid)
+    el("m-log-title").textContent = f"Log practice · {s['name']}"
+    el("l-hours").value = 1; el("l-date").value = today().isoformat(); el("l-note").value = ""
+    open_m("m-log"); el("l-hours").focus()
+
+def save_log():
+    try: h = float(el("l-hours").value)
+    except ValueError: h = 0
+    if h <= 0:
+        toast("⚠️ Enter hours greater than 0"); return
+    s = next(x for x in state["skills"] if x["id"] == state["logging"])
+    s["logs"].append({"d": el("l-date").value or today().isoformat(), "h": h, "n": el("l-note").value.strip()})
+    save(); close_all(); render()
+    toast("🔥 Session logged" + (" - skill completed! 🏆" if pct(s) >= 100 else ""))
+
+# ---------------- export / import ----------------
+def download(filename, content, mime):
+    blob = window.Blob.new(to_js([content]), to_js({"type": mime}, dict_converter=window.Object.fromEntries))
+    url = window.URL.createObjectURL(blob)
+    a = document.createElement("a"); a.href = url; a.download = filename
+    document.body.appendChild(a); a.click(); a.remove()
+    window.URL.revokeObjectURL(url)
+
+def export_csv():
+    def q(x): return '"' + str(x).replace('"', '""') + '"'
+    lines = ["Skill,Category,Level,Priority,Target Hours,Hours Logged,Progress %,Sessions,Notes"]
+    for s in state["skills"]:
+        lines.append(",".join(q(x) for x in [s["name"], s["cat"], s["level"], s["prio"], s["target"], hrs(s), pct(s), len(s["logs"]), s["note"]]))
+    download("skillforge_report.csv", "\n".join(lines), "text/csv"); toast("⬇️ CSV downloaded")
+
+def export_json():
+    download("skillforge_backup.json", json.dumps({"skills": state["skills"], "settings": state["settings"]}, indent=2), "application/json")
+    toast("⬇️ JSON downloaded")
+
+def import_json():
+    inp = document.createElement("input"); inp.type = "file"; inp.accept = ".json"
+    async def handle(e):
+        f = inp.files.item(0)
+        if not f: return
+        try:
+            d = json.loads(await f.text())
+            state["skills"] = d["skills"]; state["settings"].update(d.get("settings", {}))
+            save(); render(); toast("✅ Data imported")
+        except Exception:
+            toast("❌ Invalid backup file")
+    inp.addEventListener("change", create_proxy(handle)); inp.click()
+
+# ---------------- events ----------------
+def on_click(e):
+    t = e.target.closest("[data-a]")
+    if t is None:
+        if e.target.classList.contains("overlay"): close_all()
+        return
+    a = t.getAttribute("data-a"); i = t.getAttribute("data-id"); v = t.getAttribute("data-v")
+    if a == "nav": go(v)
+    elif a == "add": open_skill()
+    elif a == "edit": open_skill(i)
+    elif a == "log": open_log(i)
+    elif a == "del":
+        s = next(x for x in state["skills"] if x["id"] == i)
+        if window.confirm(f'Delete "{s["name"]}" and all its logs?'):
+            state["skills"] = [x for x in state["skills"] if x["id"] != i]; save(); render(); toast("🗑 Skill deleted")
+    elif a == "close": close_all()
+    elif a == "save-skill": save_skill()
+    elif a == "save-log": save_log()
+    elif a == "edit-name": open_name()
+    elif a == "save-name": save_name()
+    elif a == "cat": state["cat"] = v; render()
+    elif a == "csv": export_csv()
+    elif a == "json": export_json()
+    elif a == "import": import_json()
+    elif a == "print": window.print()
+    elif a == "demo": seed(); save(); render(); toast("🎲 Demo data loaded")
+    elif a == "reset":
+        if window.confirm("Erase ALL skills and logs? This cannot be undone."):
+            state["skills"] = []; save(); render(); toast("Data erased")
+
+def on_search(e):
+    state["search"] = el("search").value
+    if state["view"] != "skills": go("skills")
+    else: el("grid").innerHTML = grid_html()
+
+def on_change(e):
+    i = e.target.id
+    if i == "sort": state["sort"] = e.target.value; el("grid").innerHTML = grid_html()
+    elif i == "set-name": state["settings"]["name"] = e.target.value.strip() or "Ravi"; save(); render(); toast("Saved")
+    elif i == "set-theme": state["settings"]["theme"] = e.target.value; save(); render()
+    elif i == "set-goal":
+        try: state["settings"]["goal"] = max(1, float(e.target.value))
+        except ValueError: pass
+        save(); toast("Saved")
+
+def on_key(e):
+    if e.key == "Escape": close_all()
+    elif e.key == "Enter" and el("m-name").classList.contains("open"): save_name()
+
+document.addEventListener("click", create_proxy(on_click))
+document.addEventListener("change", create_proxy(on_change))
+document.addEventListener("keydown", create_proxy(on_key))
+el("search").addEventListener("input", create_proxy(on_search))
+
+# ---------------- start ----------------
+load()
+render()
+el("splash").classList.add("hide")
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
